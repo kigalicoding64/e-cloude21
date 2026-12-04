@@ -29,6 +29,7 @@ import {
   finishPasskeyRegistration,
   deletePasskey,
 } from "@/lib/passkeys.functions";
+import { RecoveryEmailPanel } from "@/components/security/RecoveryEmailPanel";
 
 export const Route = createFileRoute("/_authenticated/security")({
   head: () => ({ meta: [{ title: "Security — E-Cloud" }] }),
@@ -60,16 +61,18 @@ function SecurityPage() {
       </div>
 
       <Tabs defaultValue="totp" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="totp"><KeyRound className="mr-1 h-4 w-4" />2FA</TabsTrigger>
           <TabsTrigger value="passkeys"><Fingerprint className="mr-1 h-4 w-4" />Passkeys</TabsTrigger>
           <TabsTrigger value="pin"><LockKeyhole className="mr-1 h-4 w-4" />App PIN</TabsTrigger>
+          <TabsTrigger value="recovery">Recovery</TabsTrigger>
           <TabsTrigger value="prefs">Policy</TabsTrigger>
         </TabsList>
 
         <TabsContent value="totp"><TotpPanel status={status.data} onChange={() => { qc.invalidateQueries({ queryKey: ["sec-status"] }); }} /></TabsContent>
         <TabsContent value="passkeys"><PasskeyPanel passkeys={passkeys.data ?? []} onChange={() => { qc.invalidateQueries({ queryKey: ["passkeys"] }); qc.invalidateQueries({ queryKey: ["sec-status"] }); }} /></TabsContent>
         <TabsContent value="pin"><PinPanel status={status.data} onChange={() => qc.invalidateQueries({ queryKey: ["sec-status"] })} /></TabsContent>
+        <TabsContent value="recovery"><RecoveryEmailPanel /></TabsContent>
         <TabsContent value="prefs"><PrefsPanel status={status.data} onChange={() => qc.invalidateQueries({ queryKey: ["sec-status"] })} /></TabsContent>
       </Tabs>
     </div>

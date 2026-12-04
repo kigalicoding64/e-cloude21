@@ -1,6 +1,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/lib/auth-middleware";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireCredentialAdmin } from "./credential-inventory";
 
 /** Admin-only. Returns values only for browser-published settings; private secrets are never returned. */
 const SECRETS = [

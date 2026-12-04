@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listProjectSecrets } from "@/lib/secrets.functions";
 
-export const Route = createFileRoute("/_authenticated/developer/secrets")({
+export const Route = createFileRoute("/_authenticated/admin-credentials")({
   head: () => ({
     meta: [
       { title: "Project secrets — EGREED Identity" },

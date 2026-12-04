@@ -323,7 +323,7 @@ async function runVerification(
       trigger_source: trigger,
       passed,
       missing_bindings: bindings.missing_required,
-      results: JSON.parse(JSON.stringify(summary)) as JsonLike,
+      results: JSON.parse(JSON.stringify(summary)) as NonNullable<JsonLike>,
     });
   } catch {
     // Recording is best-effort; the live result still returns to the caller.
