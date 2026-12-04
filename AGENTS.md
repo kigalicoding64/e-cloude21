@@ -13,3 +13,4 @@
 - Admin credential inventory uses an allowlisted names-and-status server response with role verification; only browser-published connection settings may be revealed locally, never private environment values, to prevent secret disclosure.
 - Developer connection keys reuse hashed owner-scoped storage API keys; no anonymous access or database-service-role bypass, because SDK compatibility is not yet implemented.
 - External Vercel builds use Nitro's Vercel preset and a public-setting preflight; managed Lovable builds retain their own target, so deployment formats cannot be mixed.
+- Cloudflare R2/S3 storage lives in src/lib/object-storage.*; browser uploads via 15-min presigned PUT under the caller's user-id prefix, server verifies with HEAD before recording. Why: big files skip the app server and keys stay server-side.

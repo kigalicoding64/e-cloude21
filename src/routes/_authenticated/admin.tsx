@@ -9,6 +9,7 @@ import { Activity, Users, Files as FilesIcon, HardDrive, KeyRound, Shield, Shiel
 import { formatBytes, formatDate } from "@/lib/format";
 import { toast } from "sonner";
 import { StreamtapeCard } from "@/components/admin/StreamtapeCard";
+import { ObjectStorageCard } from "@/components/admin/ObjectStorageCard";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [{ title: "Admin — E-Cloud" }] }),
@@ -123,6 +124,7 @@ function AdminPage() {
       </div>
 
       <StreamtapeCard />
+      <ObjectStorageCard />
 
       <Card className="mt-6 overflow-hidden">
         <div className="border-b border-border px-5 py-4">

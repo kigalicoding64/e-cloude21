@@ -1,5 +1,6 @@
 import { PUBLIC_BASE_URL } from "@/lib/site";
 import { getStorageMode, getStreamtapeLink } from "@/lib/streamtape.functions";
+import { getObjectStorageMode, startObjectUpload, finishObjectUpload, getObjectDownloadLink } from "@/lib/object-storage.functions";
 
 const isVideoFile = (mime: string, name: string) =>
   mime.startsWith("video/") || /\.(mp4|mkv|mov|avi|webm|m4v|flv|wmv)$/i.test(name);
@@ -144,6 +145,11 @@ function FilesPage() {
   const getMode = useServerFn(getStorageMode);
   const getStLink = useServerFn(getStreamtapeLink);
   const storageMode = useQuery({ queryKey: ["storage-mode"], queryFn: () => getMode(), staleTime: 60_000 });
+  const getObjMode = useServerFn(getObjectStorageMode);
+  const startObj = useServerFn(startObjectUpload);
+  const finishObj = useServerFn(finishObjectUpload);
+  const getObjLink = useServerFn(getObjectDownloadLink);
+  const objMode = useQuery({ queryKey: ["object-storage-mode"], queryFn: () => getObjMode(), staleTime: 60_000 });
 
   const uploadFile = useMutation({
     mutationFn: async (file: File) => {
@@ -163,6 +169,13 @@ function FilesPage() {
           const b = await res.json().catch(() => ({}));
           throw new Error(b.error ?? `Video upload failed (${res.status})`);
         }
+        return;
+      }
+      if (objMode.data?.enabled) {
+        const { key, url } = await startObj({ data: { name: parsed.data } });
+        const put = await fetch(url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } });
+        if (!put.ok) throw new Error(`Upload to storage failed (${put.status})`);
+        await finishObj({ data: { key, name: parsed.data, mime: file.type, folderId: folderId ?? null } });
         return;
       }
       const storagePath = `${user!.id}/${randomToken(16)}-${parsed.data}`;
@@ -260,6 +273,13 @@ function FilesPage() {
         toast.dismiss(t);
         toast.error((e as Error).message);
       }
+      return;
+    }
+    if (f.storage_provider === "s3") {
+      try {
+        const l = await getObjLink({ data: { fileId: f.id } });
+        const a = document.createElement("a"); a.href = l.url; a.download = f.name; a.click();
+      } catch (e) { toast.error((e as Error).message); }
       return;
     }
     const { data, error } = await supabase.storage.from("user-files").createSignedUrl(f.storage_path, 60);
