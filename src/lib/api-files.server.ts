@@ -253,7 +253,7 @@ export async function handleGetFile({
   const { data, error: dbErr } = await supabaseAdmin
     .from("files")
     .select(
-      "id,user_id,name,size,mime_type,folder_id,storage_path,is_favorite,is_trashed,password_hash,pin_hash,created_at,updated_at",
+      "id,user_id,name,size,mime_type,folder_id,storage_path,storage_provider,external_id,is_favorite,is_trashed,password_hash,pin_hash,created_at,updated_at",
     )
     .eq("id", id)
     .eq("user_id", client.userId)
@@ -282,10 +282,16 @@ export async function handleGetFile({
   const canDownload = client.scopes.includes("download") && !file.is_locked;
   let downloadUrl: string | null = null;
   if (canDownload) {
-    const signed = await supabaseAdmin.storage
-      .from("user-files")
-      .createSignedUrl(data.storage_path, 300);
-    downloadUrl = signed.data?.signedUrl ?? null;
+    const row = data as { storage_provider?: string | null; external_id?: string | null; name: string; storage_path: string };
+    if (row.storage_provider === "s3" && row.external_id) {
+      const s3 = await import("@/lib/object-storage.server");
+      downloadUrl = await s3.s3DownloadUrl(row.external_id, row.name, 300).catch(() => null);
+    } else {
+      const signed = await supabaseAdmin.storage
+        .from("user-files")
+        .createSignedUrl(data.storage_path, 300);
+      downloadUrl = signed.data?.signedUrl ?? null;
+    }
   }
 
   return jsonResponse(
@@ -323,7 +329,7 @@ export async function handleDeleteFile({
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: file } = await supabaseAdmin
     .from("files")
-    .select("id, size, storage_path")
+    .select("id, size, storage_path, storage_provider, external_id")
     .eq("id", id)
     .eq("user_id", client.userId)
     .maybeSingle();
@@ -334,7 +340,7 @@ export async function handleDeleteFile({
     );
   }
 
-  await supabaseAdmin.storage.from("user-files").remove([file.storage_path]);
+  if (file.storage_provider === "s3" && file.external_id) { const s3 = await import("@/lib/object-storage.server"); await s3.s3Delete(file.external_id).catch(() => undefined); } else await supabaseAdmin.storage.from("user-files").remove([file.storage_path]);
   const { error: dbErr } = await supabaseAdmin.from("files").delete().eq("id", file.id);
   if (dbErr) {
     return jsonResponse(

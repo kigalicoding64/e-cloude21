@@ -81,9 +81,9 @@ export const Route = createFileRoute("/api/public/v1/files/$id")({
         if (error) return error;
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: file } = await supabaseAdmin.from("files")
-          .select("id, size, storage_path").eq("id", params.id).eq("user_id", caller.userId).maybeSingle();
+          .select("id, size, storage_path, storage_provider, external_id").eq("id", params.id).eq("user_id", caller.userId).maybeSingle();
         if (!file) return apiError("not_found", "File not found");
-        await supabaseAdmin.storage.from("user-files").remove([file.storage_path]);
+        if (file.storage_provider === "s3" && file.external_id) { const s3 = await import("@/lib/object-storage.server"); await s3.s3Delete(file.external_id).catch(() => undefined); } else await supabaseAdmin.storage.from("user-files").remove([file.storage_path]);
         const { error: dbErr } = await supabaseAdmin.from("files").delete().eq("id", file.id);
         if (dbErr) return apiError("internal_error", dbErr.message);
         const { data: prof } = await supabaseAdmin.from("profiles").select("storage_used").eq("id", caller.userId).maybeSingle();

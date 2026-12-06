@@ -86,3 +86,17 @@ export const getObjectDownloadLink = createServerFn({ method: "POST" })
     const s = await import("@/lib/object-storage.server");
     return { url: await s.s3DownloadUrl(f.external_id, f.name) };
   });
+
+// Owner (via RLS) removes the bucket object for an S3-stored file.
+export const deleteObjectFile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ fileId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: f } = await context.supabase.from("files")
+      .select("id, storage_provider, external_id").eq("id", data.fileId).maybeSingle();
+    if (!f || f.storage_provider !== "s3" || !f.external_id) return { ok: false };
+    if (!f.external_id.startsWith(`${context.userId}/`)) throw new Error("Not allowed");
+    const s = await import("@/lib/object-storage.server");
+    await s.s3Delete(f.external_id);
+    return { ok: true };
+  });

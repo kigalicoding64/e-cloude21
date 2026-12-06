@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { deleteObjectFile } from "@/lib/object-storage.functions";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
@@ -34,8 +35,9 @@ function TrashPage() {
   });
 
   const purge = useMutation({
-    mutationFn: async (file: { id: string; storage_path: string; size: number }) => {
-      await supabase.storage.from("user-files").remove([file.storage_path]);
+    mutationFn: async (file: { id: string; storage_path: string; size: number; storage_provider?: string | null }) => {
+      if (file.storage_provider === "s3") await deleteObjectFile({ data: { fileId: file.id } });
+      else await supabase.storage.from("user-files").remove([file.storage_path]);
       const { error } = await supabase.from("files").delete().eq("id", file.id);
       if (error) throw error;
       const { data: prof } = await supabase.from("profiles").select("storage_used").eq("id", user!.id).maybeSingle();
