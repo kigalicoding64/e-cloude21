@@ -10,14 +10,19 @@ export function s3Missing(): string[] {
 
 function cfg() {
   if (s3Missing().length) throw new Error("Object storage is not configured");
-  const endpoint = process.env["S3_ENDPOINT"]!.replace(/\/+$/, "");
+  const endpointValue = process.env["S3_ENDPOINT"];
+  const accessKeyId = process.env["S3_ACCESS_KEY_ID"];
+  const secretAccessKey = process.env["S3_SECRET_ACCESS_KEY"];
+  const bucket = process.env["S3_BUCKET"];
+  if (!endpointValue || !accessKeyId || !secretAccessKey || !bucket) throw new Error("Object storage is not configured");
+  const endpoint = endpointValue.replace(/\/+$/, "");
   const client = new AwsClient({
-    accessKeyId: process.env["S3_ACCESS_KEY_ID"]!,
-    secretAccessKey: process.env["S3_SECRET_ACCESS_KEY"]!,
+    accessKeyId,
+    secretAccessKey,
     service: "s3",
     region: process.env["S3_REGION"] || "auto",
   });
-  return { client, base: `${endpoint}/${encodeURIComponent(process.env["S3_BUCKET"]!)}` };
+  return { client, base: `${endpoint}/${encodeURIComponent(bucket)}` };
 }
 
 const objUrl = (base: string, key: string) => `${base}/${key.split("/").map(encodeURIComponent).join("/")}`;
@@ -38,19 +43,31 @@ async function presign(method: "GET" | "PUT", key: string, expires: number, extr
   return signed.url;
 }
 
-export const s3UploadUrl = (key: string) => presign("PUT", key, 900);
-export const s3DownloadUrl = (key: string, name: string, seconds = 60) =>
-  presign("GET", key, seconds, { "response-content-disposition": `attachment; filename="${name.replace(/["\\\r\n]/g, "_")}"` });
+export const s3UploadUrl = (key: string, seconds = 900) => presign("PUT", key, seconds);
+export const s3DownloadUrl = (key: string, name: string, seconds = 60, download = true) =>
+  presign("GET", key, seconds, { "response-content-disposition": `${download ? "attachment" : "inline"}; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}` });
+
+export async function s3Put(key: string, bytes: Uint8Array, mime: string) {
+  const { client, base } = cfg();
+  const body = new Blob([new Uint8Array(bytes)], { type: mime });
+  const r = await client.fetch(objUrl(base, key), { method: "PUT", body, headers: { "Content-Type": mime } });
+  if (!r.ok) throw new Error(`Storage upload failed (${r.status})`);
+}
 
 export async function s3Head(key: string) {
   const { client, base } = cfg();
   const r = await client.fetch(objUrl(base, key), { method: "HEAD" });
-  return r.ok ? Number(r.headers.get("content-length") ?? 0) : null;
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Storage verification failed (${r.status})`);
+  const size = Number(r.headers.get("content-length"));
+  if (!r.headers.has("content-length") || !Number.isSafeInteger(size) || size < 0) throw new Error("Invalid storage size");
+  return size;
 }
 
 export async function s3Delete(key: string) {
   const { client, base } = cfg();
-  await client.fetch(objUrl(base, key), { method: "DELETE" });
+  const r = await client.fetch(objUrl(base, key), { method: "DELETE" });
+  if (!r.ok && r.status !== 404) throw new Error(`Storage deletion failed (${r.status})`);
 }
 
 export async function s3Check() {

@@ -55,11 +55,10 @@ export const Route = createFileRoute("/api/public/v1/uploads/$id/complete")({
 
         const fileId = crypto.randomUUID();
         const finalPath = `${caller.userId}/${fileId}/${sess.filename}`;
-        const { error: upErr } = await bucket.upload(finalPath, merged, {
-          contentType: sess.mime_type ?? "application/octet-stream",
-          upsert: false,
-        });
-        if (upErr) return jsonError(upErr.message, 500);
+        const { uploadStoredFile, removeStoredFile } = await import("@/lib/file-storage.server");
+        let provider;
+        try { provider = await uploadStoredFile(supabaseAdmin, finalPath, merged, sess.mime_type ?? "application/octet-stream"); }
+        catch { return jsonError("Upload failed", 500); }
 
         const { data: fileRow, error: insErr } = await supabaseAdmin
           .from("files")
@@ -71,11 +70,15 @@ export const Route = createFileRoute("/api/public/v1/uploads/$id/complete")({
             size: sess.total_size,
             mime_type: sess.mime_type,
             storage_path: finalPath,
+            ...provider,
             password_hash: sess.password_hash,
           })
           .select("id, name, size, mime_type, created_at")
           .single();
-        if (insErr) return jsonError(insErr.message, 500);
+        if (insErr) {
+          await removeStoredFile(supabaseAdmin, { storage_path: finalPath, ...provider });
+          return jsonError(insErr.message, 500);
+        }
 
         await supabaseAdmin
           .from("upload_sessions")

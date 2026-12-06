@@ -42,12 +42,14 @@ export const Route = createFileRoute("/api/public/v1/files/import-url")({
         const name = (parsed.data.name ?? decodeURIComponent(src.pathname.split("/").pop() || "download")).slice(0, 200);
         const mime = res.headers.get("content-type")?.split(";")[0] || "application/octet-stream";
         const path = `${caller.userId}/${randomToken(16)}-${name}`;
-        const { error: upErr } = await supabaseAdmin.storage.from("user-files").upload(path, buf, { contentType: mime });
-        if (upErr) return apiError("storage_error", upErr.message);
+        const { uploadStoredFile, removeStoredFile } = await import("@/lib/file-storage.server");
+        let provider;
+        try { provider = await uploadStoredFile(supabaseAdmin, path, buf, mime); }
+        catch { return apiError("storage_error", "Upload failed"); }
         const { data: row, error: dbErr } = await supabaseAdmin.from("files").insert({
-          user_id: caller.userId, folder_id: parsed.data.folder_id ?? null, name, size: buf.byteLength, mime_type: mime, storage_path: path,
+          user_id: caller.userId, folder_id: parsed.data.folder_id ?? null, name, size: buf.byteLength, mime_type: mime, storage_path: path, ...provider,
         }).select("id,name,size,mime_type,folder_id,created_at").single();
-        if (dbErr) { await supabaseAdmin.storage.from("user-files").remove([path]); return apiError("internal_error", dbErr.message); }
+        if (dbErr) { await removeStoredFile(supabaseAdmin, { storage_path: path, ...provider }); return apiError("internal_error", dbErr.message); }
         await supabaseAdmin.from("profiles").update({ storage_used: Number(prof?.storage_used ?? 0) + buf.byteLength }).eq("id", caller.userId);
         return json({ ...row, source_url: src.toString() }, 201);
       },

@@ -340,7 +340,9 @@ export async function handleDeleteFile({
     );
   }
 
-  if (file.storage_provider === "s3" && file.external_id) { const s3 = await import("@/lib/object-storage.server"); await s3.s3Delete(file.external_id).catch(() => undefined); } else await supabaseAdmin.storage.from("user-files").remove([file.storage_path]);
+  const { removeStoredFile } = await import("@/lib/file-storage.server");
+  try { await removeStoredFile(supabaseAdmin, file); }
+  catch { return jsonResponse({ success: false, error: "Storage deletion failed; file record retained for retry", code: "STORAGE_ERROR" }, 503); }
   const { error: dbErr } = await supabaseAdmin.from("files").delete().eq("id", file.id);
   if (dbErr) {
     return jsonResponse(

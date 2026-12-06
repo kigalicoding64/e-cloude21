@@ -39,13 +39,13 @@ export const Route = createFileRoute("/api/public/v1/files/upload-url")({
           "POST /files/upload-url",
           `${filename}:${size}`,
           async () => {
-            const storagePath = `${caller.userId}/${randomToken(16)}-${filename}`;
-            const { data: signed, error: signErr } = await supabaseAdmin.storage
-              .from("user-files")
-              .createSignedUploadUrl(storagePath);
-            if (signErr || !signed) {
-              throw new Error(signErr?.message ?? "Could not sign upload URL");
-            }
+            const s3 = await import("@/lib/object-storage.server");
+            const external = await s3.s3Enabled();
+            const storagePath = `${caller.userId}/${external ? "s3/" : ""}${randomToken(16)}-${filename}`;
+            const signed = external
+              ? { signedUrl: await s3.s3UploadUrl(storagePath, expiresIn), token: null }
+              : (await supabaseAdmin.storage.from("user-files").createSignedUploadUrl(storagePath)).data;
+            if (!signed) throw new Error("Could not sign upload URL");
             return {
               status: 201,
               body: {
@@ -53,6 +53,7 @@ export const Route = createFileRoute("/api/public/v1/files/upload-url")({
                 upload_token: signed.token,
                 method: "PUT",
                 storage_path: storagePath,
+                storage_provider: external ? "s3" : "supabase",
                 commit_url: "/api/public/v1/files/commit",
                 folder_id: body?.folder_id ? String(body.folder_id) : null,
                 mime_type: body?.mime_type ? String(body.mime_type) : null,
@@ -61,7 +62,7 @@ export const Route = createFileRoute("/api/public/v1/files/upload-url")({
                   strategy: "exponential backoff with jitter, base 500ms, max 15s",
                   note: "PUT is idempotent — safe to retry the same upload_url until it expires.",
                 },
-                ...expiryInfo(expiresIn),
+                ...expiryInfo(external ? expiresIn : 7200),
               },
             };
           },

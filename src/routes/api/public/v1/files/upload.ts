@@ -44,13 +44,16 @@ export const Route = createFileRoute("/api/public/v1/files/upload")({
         const safeName = file.name.slice(0, 200);
         const storagePath = `${caller.userId}/${randomToken(16)}-${safeName}`;
         const buf = new Uint8Array(await file.arrayBuffer());
-        const { error: upErr } = await supabaseAdmin.storage.from("user-files").upload(storagePath, buf, {
-          contentType: file.type || "application/octet-stream",
-          upsert: false,
-        });
-        if (upErr) {
+        const { uploadStoredFile, removeStoredFile } = await import("@/lib/file-storage.server");
+        let provider;
+        try { provider = await uploadStoredFile(supabaseAdmin, storagePath, buf, file.type || "application/octet-stream"); }
+        catch {
           await finishIdempotency(handle, 500, null);
-          return apiError("storage_error", `Upload failed: ${upErr.message}`);
+          return apiError("storage_error", "Upload failed");
+        }
+        if (!provider) {
+          await finishIdempotency(handle, 500, null);
+          return apiError("storage_error", "Upload failed");
         }
 
         const { data: row, error: dbErr } = await supabaseAdmin.from("files").insert({
@@ -60,9 +63,10 @@ export const Route = createFileRoute("/api/public/v1/files/upload")({
           size: file.size,
           mime_type: file.type || "application/octet-stream",
           storage_path: storagePath,
+          ...provider,
         }).select("id,name,size,mime_type,folder_id,created_at").single();
         if (dbErr) {
-          await supabaseAdmin.storage.from("user-files").remove([storagePath]);
+          await removeStoredFile(supabaseAdmin, { storage_path: storagePath, ...provider });
           await finishIdempotency(handle, 500, null);
           return apiError("internal_error", dbErr.message);
         }

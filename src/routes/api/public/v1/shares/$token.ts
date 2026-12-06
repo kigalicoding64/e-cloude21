@@ -21,9 +21,16 @@ export const Route = createFileRoute("/api/public/v1/shares/$token")({
           const h = await sha256Hex(password);
           if (h !== share.password_hash) return jsonError("Incorrect password", 401);
         }
-        const file = (share as { files: { name: string; size: number; mime_type: string; storage_path: string } | null }).files;
-        if (!file) return jsonError("File no longer available", 404);
-        const { data: signed } = await supabaseAdmin.storage.from("user-files").createSignedUrl(file.storage_path, 300);
+        const file = share.files;
+        if (!file || file.is_trashed || file.user_id !== share.created_by) return jsonError("File no longer available", 404);
+        const { fileDownloadUrl } = await import("@/lib/file-storage.server");
+        const seconds = share.expires_at ? Math.min(300, Math.floor((new Date(share.expires_at).getTime() - Date.now()) / 1000)) : 300;
+        if (seconds < 1) return jsonError("Share expired", 410);
+        let preview: string, download: string | null = null;
+        try {
+          preview = await fileDownloadUrl(supabaseAdmin, file, seconds, false);
+          if (share.permission !== "view") download = await fileDownloadUrl(supabaseAdmin, file, seconds);
+        } catch { return jsonError("Could not create shared link", 503); }
 
         // increment view count (fire and forget)
         supabaseAdmin.from("shares").update({ view_count: share.view_count + 1 }).eq("id", share.id).then(() => {});
@@ -31,8 +38,8 @@ export const Route = createFileRoute("/api/public/v1/shares/$token")({
         return json({
           name: file.name, size: file.size, mime_type: file.mime_type,
           permission: share.permission,
-          download_url: share.permission === "view" ? null : signed?.signedUrl ?? null,
-          preview_url: signed?.signedUrl ?? null,
+          download_url: download,
+          preview_url: preview,
         });
       },
     },

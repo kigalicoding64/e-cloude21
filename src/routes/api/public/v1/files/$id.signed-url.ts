@@ -30,7 +30,7 @@ async function handle(request: Request, id: string): Promise<Response> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: file } = await supabaseAdmin
     .from("files")
-    .select("id, name, size, mime_type, storage_path, password_hash, pin_hash, is_trashed")
+    .select("id, name, size, mime_type, storage_path, storage_provider, external_id, password_hash, pin_hash, is_trashed")
     .eq("id", id)
     .eq("user_id", caller.userId)
     .maybeSingle();
@@ -39,17 +39,17 @@ async function handle(request: Request, id: string): Promise<Response> {
     return apiError("file_locked", "File is locked — unlock it in the dashboard before issuing links");
   }
 
-  const { data: signed, error: signErr } = await supabaseAdmin.storage
-    .from("user-files")
-    .createSignedUrl(file.storage_path, expiresIn, { download: file.name });
-  if (signErr || !signed) return apiError("storage_error", signErr?.message ?? "Could not sign URL");
+  const { fileDownloadUrl } = await import("@/lib/file-storage.server");
+  let url: string;
+  try { url = await fileDownloadUrl(supabaseAdmin, file, expiresIn); }
+  catch { return apiError("storage_error", "Could not sign URL"); }
 
   return json({
     file_id: file.id,
     name: file.name,
     size: file.size,
     mime_type: file.mime_type,
-    download_url: signed.signedUrl,
+    download_url: url,
     ...expiryInfo(expiresIn),
   });
 }

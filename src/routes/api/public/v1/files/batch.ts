@@ -21,7 +21,7 @@ export const Route = createFileRoute("/api/public/v1/files/batch")({
         if (!parsed.success) return apiError("validation_failed", "Invalid body", parsed.error.flatten());
         const { action, ids, folder_id } = parsed.data;
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: owned } = await supabaseAdmin.from("files").select("id, size, storage_path")
+        const { data: owned } = await supabaseAdmin.from("files").select("id, size, storage_path, storage_provider, external_id")
           .eq("user_id", caller.userId).in("id", ids);
         const rows = owned ?? [];
         const okIds = rows.map((r) => r.id);
@@ -36,9 +36,18 @@ export const Route = createFileRoute("/api/public/v1/files/batch")({
           } else if (action === "trash" || action === "restore") {
             await supabaseAdmin.from("files").update({ is_trashed: action === "trash" }).in("id", okIds);
           } else {
-            await supabaseAdmin.storage.from("user-files").remove(rows.map((r) => r.storage_path));
-            await supabaseAdmin.from("files").delete().in("id", okIds);
-            const freed = rows.reduce((s, r) => s + Number(r.size), 0);
+            const { removeStoredFile } = await import("@/lib/file-storage.server");
+            const deleted: string[] = [];
+            let freed = 0;
+            for (const row of rows) {
+              try { await removeStoredFile(supabaseAdmin, row); }
+              catch { continue; }
+              const { error: deleteError } = await supabaseAdmin.from("files").delete().eq("id", row.id);
+              if (!deleteError) { deleted.push(row.id); freed += Number(row.size); }
+            }
+            const failed = okIds.filter((id) => !deleted.includes(id));
+            okIds.splice(0, okIds.length, ...deleted);
+            missing.push(...failed);
             const { data: p } = await supabaseAdmin.from("profiles").select("storage_used").eq("id", caller.userId).maybeSingle();
             await supabaseAdmin.from("profiles").update({ storage_used: Math.max(0, Number(p?.storage_used ?? 0) - freed) }).eq("id", caller.userId);
           }

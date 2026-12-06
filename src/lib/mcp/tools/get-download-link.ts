@@ -12,14 +12,16 @@ export default defineTool({
     const sb = supabaseForUser(ctx);
     const { data: f, error } = await sb
       .from("files")
-      .select("id, name, storage_path, password_hash, pin_hash, is_trashed")
+      .select("id, name, storage_path, storage_provider, external_id, password_hash, pin_hash, is_trashed")
       .eq("id", file_id)
       .maybeSingle();
     if (error) throw new ToolError(error.message);
     if (!f || f.is_trashed) throw new ToolError("File not found");
     if (f.password_hash || f.pin_hash) throw new ToolError("This file is locked; unlock it in the app first.");
-    const { data: s, error: se } = await sb.storage.from("user-files").createSignedUrl(f.storage_path, 300, { download: f.name });
-    if (se || !s) throw new ToolError(se?.message ?? "Could not create link");
-    return { content: [{ type: "text", text: s.signedUrl }], structuredContent: { url: s.signedUrl, expires_in: 300 } };
+    const { fileDownloadUrl } = await import("@/lib/file-storage.server");
+    let url: string;
+    try { url = await fileDownloadUrl(sb, f, 300); }
+    catch { throw new ToolError("Could not create link"); }
+    return { content: [{ type: "text", text: url }], structuredContent: { url, expires_in: 300 } };
   },
 });

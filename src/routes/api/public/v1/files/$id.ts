@@ -16,17 +16,18 @@ export const Route = createFileRoute("/api/public/v1/files/$id")({
         if (dbErr) return apiError("internal_error", dbErr.message);
         if (!data) return apiError("not_found", "File not found");
         const canDownload = hasScope(caller.scopes, "download") && !data.password_hash && !data.pin_hash;
-        const signed = canDownload
-          ? (await supabaseAdmin.storage.from("user-files").createSignedUrl(data.storage_path, 60)).data
+        const { fileDownloadUrl } = await import("@/lib/file-storage.server");
+        const url = canDownload && !data.is_trashed
+          ? await fileDownloadUrl(supabaseAdmin, data, 60).catch(() => null)
           : null;
         return json({
           id: data.id, name: data.name, size: data.size, mime_type: data.mime_type,
           folder_id: data.folder_id, is_favorite: data.is_favorite,
           is_locked: Boolean(data.password_hash || data.pin_hash),
           created_at: data.created_at, updated_at: data.updated_at,
-          download_url: signed?.signedUrl ?? null,
-          download_expires_in: signed ? 60 : null,
-          download_expires_at: signed ? new Date(Date.now() + 60_000).toISOString() : null,
+          download_url: url,
+          download_expires_in: url ? 60 : null,
+          download_expires_at: url ? new Date(Date.now() + 60_000).toISOString() : null,
         });
       },
       PATCH: async ({ request, params }) => {
@@ -83,7 +84,9 @@ export const Route = createFileRoute("/api/public/v1/files/$id")({
         const { data: file } = await supabaseAdmin.from("files")
           .select("id, size, storage_path, storage_provider, external_id").eq("id", params.id).eq("user_id", caller.userId).maybeSingle();
         if (!file) return apiError("not_found", "File not found");
-        if (file.storage_provider === "s3" && file.external_id) { const s3 = await import("@/lib/object-storage.server"); await s3.s3Delete(file.external_id).catch(() => undefined); } else await supabaseAdmin.storage.from("user-files").remove([file.storage_path]);
+        const { removeStoredFile } = await import("@/lib/file-storage.server");
+        try { await removeStoredFile(supabaseAdmin, file); }
+        catch { return apiError("storage_error", "Storage deletion failed; file record retained for retry"); }
         const { error: dbErr } = await supabaseAdmin.from("files").delete().eq("id", file.id);
         if (dbErr) return apiError("internal_error", dbErr.message);
         const { data: prof } = await supabaseAdmin.from("profiles").select("storage_used").eq("id", caller.userId).maybeSingle();
