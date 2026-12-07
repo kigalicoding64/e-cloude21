@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { ownsStoragePath } from "@/lib/storage-path";
 
 async function assertAdmin(ctx: { supabase: any; userId: string }) {
   const { data } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" });
@@ -65,7 +66,7 @@ export const finishObjectUpload = createServerFn({ method: "POST" })
     mime: z.string().max(200), folderId: z.string().uuid().nullable(),
   }).parse(d))
   .handler(async ({ data, context }) => {
-    if (!data.key.startsWith(`${context.userId}/`)) throw new Error("Invalid upload");
+    if (!ownsStoragePath(data.key, context.userId)) throw new Error("Invalid upload");
     const s = await import("@/lib/object-storage.server");
     const size = await s.s3Head(data.key);
     if (size === null) throw new Error("Upload not found in storage");
@@ -114,7 +115,7 @@ export const deleteObjectFile = createServerFn({ method: "POST" })
     const { data: f } = await context.supabase.from("files")
       .select("id, storage_provider, external_id").eq("id", data.fileId).maybeSingle();
     if (!f || f.storage_provider !== "s3" || !f.external_id) return { ok: false };
-    if (!f.external_id.startsWith(`${context.userId}/`)) throw new Error("Not allowed");
+    if (!ownsStoragePath(f.external_id, context.userId)) throw new Error("Not allowed");
     const s = await import("@/lib/object-storage.server");
     await s.s3Delete(f.external_id);
     return { ok: true };

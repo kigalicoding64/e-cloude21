@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { corsPreflight } from "@/lib/cors";
+import { ownsStoragePath } from "@/lib/storage-path";
 
 // POST /api/public/v1/files/commit
 // Body: { storage_path, name?, folder_id?, mime_type? }
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/api/public/v1/files/commit")({
           storage_path?: unknown; name?: unknown; folder_id?: unknown; mime_type?: unknown; storage_provider?: unknown;
         } | null;
         const storagePath = String(body?.storage_path ?? "");
-        if (!storagePath.startsWith(`${caller.userId}/`)) {
+        if (!ownsStoragePath(storagePath, caller.userId)) {
           return apiError("validation_failed", "Invalid 'storage_path'");
         }
 

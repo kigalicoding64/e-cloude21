@@ -46,7 +46,7 @@ export const Route = createFileRoute("/api/public/v1/files/import-url")({
 
         const name = (parsed.data.name ?? decodeURIComponent(src.pathname.split("/").pop() || "download")).slice(0, 200);
         const mime = res.headers.get("content-type")?.split(";")[0] || "application/octet-stream";
-        const path = `${caller.userId}/${randomToken(16)}-${name}`;
+        const path = `${caller.userId}/${randomToken(16)}-${name.replace(/[\/\\]/g, "_")}`;
         const { uploadStoredFile, removeStoredFile } = await import("@/lib/file-storage.server");
         let provider;
         try { provider = await uploadStoredFile(supabaseAdmin, path, buf, mime); }

@@ -279,7 +279,7 @@ export async function handleGetFile({
     scopes: client.scopes,
   });
 
-  const canDownload = client.scopes.includes("download") && !file.is_locked;
+  const canDownload = client.scopes.includes("download") && !file.is_locked && !data.is_trashed;
   let downloadUrl: string | null = null;
   if (canDownload) {
     const row = data as { storage_provider?: string | null; external_id?: string | null; name: string; storage_path: string };

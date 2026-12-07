@@ -47,7 +47,7 @@ export const Route = createFileRoute("/api/public/v1/files/upload")({
         }
 
         const safeName = file.name.slice(0, 200);
-        const storagePath = `${caller.userId}/${randomToken(16)}-${safeName}`;
+        const storagePath = `${caller.userId}/${randomToken(16)}-${safeName.replace(/[\/\\]/g, "_")}`;
         const buf = new Uint8Array(await file.arrayBuffer());
         const { uploadStoredFile, removeStoredFile } = await import("@/lib/file-storage.server");
         let provider;

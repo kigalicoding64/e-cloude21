@@ -46,7 +46,7 @@ export const Route = createFileRoute("/api/public/v1/files/upload-url")({
           async () => {
             const s3 = await import("@/lib/object-storage.server");
             const external = await s3.s3Enabled();
-            const storagePath = `${caller.userId}/${external ? "s3/" : ""}${randomToken(16)}-${filename}`;
+            const storagePath = `${caller.userId}/${external ? "s3/" : ""}${randomToken(16)}-${filename.replace(/[\/\\]/g, "_")}`;
             const signed = external
               ? { signedUrl: await s3.s3UploadUrl(storagePath, expiresIn), token: null }
               : (await supabaseAdmin.storage.from("user-files").createSignedUploadUrl(storagePath)).data;

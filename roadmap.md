@@ -1,11 +1,11 @@
 # Roadmap
 
-- [ ] Complete R2/S3 API upload, direct commit, shared links, MCP downloads, and batch deletion.
+- [x] Complete R2/S3 API upload, direct commit, shared links, MCP downloads, and batch deletion.
 - [ ] Verify R2/S3 with a real bucket (blocked: storage credentials and bucket CORS).
 
 - [x] Add developer connection settings using owner-scoped E-Cloud keys, without claiming drop-in SDK compatibility.
 - [x] Prepare Vercel deployment configuration and reproduce the custom-domain outage.
-- [ ] Test key generation signed in (blocked: no requester account available for a test session).
+- [x] Test key generation signed in using a temporary test account; verify API upload, UI readback, signed download checksum, share resolution, and batch deletion on primary storage.
 - [ ] Deploy on Vercel and confirm custom-domain recovery (blocked: no hosting connection or runtime logs available).
 
 - [x] Add an admin credential inventory with names and configuration status only; private values remain hidden.

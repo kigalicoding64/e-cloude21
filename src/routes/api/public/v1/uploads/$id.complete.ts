@@ -25,6 +25,9 @@ export const Route = createFileRoute("/api/public/v1/uploads/$id/complete")({
           return json({ file_id: sess.file_id, status: "completed" });
         }
         if (sess.status !== "active") return jsonError(`session ${sess.status}`, 409);
+        if (new Date(sess.expires_at).getTime() <= Date.now()) return jsonError("Session expired", 410);
+        const { data: prof } = await supabaseAdmin.from("profiles").select("storage_used,storage_quota").eq("id", caller.userId).maybeSingle();
+        if (prof && Number(prof.storage_used) + Number(sess.total_size) > Number(prof.storage_quota)) return jsonError("Storage quota exceeded", 413);
 
         const uploaded = new Set<number>(sess.uploaded_chunks as number[]);
         for (let i = 0; i < sess.total_chunks; i++) {
@@ -59,7 +62,7 @@ export const Route = createFileRoute("/api/public/v1/uploads/$id/complete")({
         }
 
         const fileId = crypto.randomUUID();
-        const finalPath = `${caller.userId}/${fileId}/${sess.filename}`;
+        const finalPath = `${caller.userId}/${fileId}/${sess.filename.replace(/[\/\\]/g, "_")}`;
         const { uploadStoredFile, removeStoredFile } = await import("@/lib/file-storage.server");
         let provider;
         try { provider = await uploadStoredFile(supabaseAdmin, finalPath, merged, sess.mime_type ?? "application/octet-stream"); }
@@ -89,6 +92,8 @@ export const Route = createFileRoute("/api/public/v1/uploads/$id/complete")({
           .from("upload_sessions")
           .update({ status: "completed", file_id: fileRow.id })
           .eq("id", sess.id);
+
+        await supabaseAdmin.from("profiles").update({ storage_used: Number(prof?.storage_used ?? 0) + Number(sess.total_size) }).eq("id", caller.userId);
 
         // Cleanup chunks
         const paths = Array.from({ length: sess.total_chunks }, (_, i) => `${sess.storage_prefix}${i}`);
