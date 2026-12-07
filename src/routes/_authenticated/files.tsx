@@ -30,7 +30,14 @@ import { fileLockState, lockSummary } from "@/lib/file-lock";
 import { z } from "zod";
 
 export const Route = createFileRoute("/_authenticated/files")({
-  head: () => ({ meta: [{ title: "My Files — E-Cloud" }] }),
+  head: () => ({ meta: [
+    { title: "My Files — E-Cloud" },
+    { name: "description", content: "Manage your E-Cloud files, folders and secure download links across connected storage." },
+    { property: "og:title", content: "My Files — E-Cloud" },
+    { property: "og:description", content: "Manage files and secure sharing across E-Cloud storage." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   validateSearch: (s: Record<string, unknown>): { folder?: string } =>
     typeof s.folder === "string" && s.folder ? { folder: s.folder } : {},
   component: FilesPage,
@@ -56,17 +63,20 @@ function FilesPage() {
   const [verifiedIds, setVerifiedIds] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const doVerify = useServerFn(verifyFileLock);
+  const verifiedSecrets = useRef(new Map<string, { secret: string; kind: "password" | "pin" }>());
 
   const requireUnlock = async (f: { id: string; name: string; password_hash: string | null; pin_hash: string | null }) => {
     const state = fileLockState(f);
     if (!state.locked) return true;
     if (verifiedIds.has(f.id)) return true;
-    const kind = state.promptKind!;
+    const kind = state.promptKind;
+    if (!kind) return false;
     const secret = window.prompt(`Enter ${kind} for "${f.name}"`);
     if (!secret) return false;
     try {
 
       await doVerify({ data: { file_id: f.id, secret, kind } });
+      verifiedSecrets.current.set(f.id, { secret, kind });
       setVerifiedIds((s) => new Set(s).add(f.id));
       return true;
     } catch (e) {
@@ -277,7 +287,7 @@ function FilesPage() {
     }
     if (f.storage_provider === "s3") {
       try {
-        const l = await getObjLink({ data: { fileId: f.id } });
+        const l = await getObjLink({ data: { fileId: f.id, ...verifiedSecrets.current.get(f.id) } });
         const a = document.createElement("a"); a.href = l.url; a.download = f.name; a.click();
       } catch (e) { toast.error((e as Error).message); }
       return;
@@ -522,6 +532,7 @@ function FilesPage() {
 
 type FileRow = {
   id: string; name: string; size: number; mime_type: string | null; storage_path: string;
+  storage_provider?: string;
   created_at: string; updated_at: string; password_hash: string | null; pin_hash: string | null;
 };
 
@@ -533,6 +544,7 @@ const EXPIRY_OPTIONS = [
 ];
 
 function FileDetailsDialog({ file, onClose }: { file: FileRow | null; onClose: () => void }) {
+  const getObjLink = useServerFn(getObjectDownloadLink);
   const [seconds, setSeconds] = useState(3600);
   const [link, setLink] = useState<{ url: string; expiresAt: number } | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -555,12 +567,18 @@ function FileDetailsDialog({ file, onClose }: { file: FileRow | null; onClose: (
   const generate = async () => {
     if (!file) return;
     setBusy(true);
-    const { data, error } = await supabase.storage
-      .from("user-files")
-      .createSignedUrl(file.storage_path, seconds, { download: file.name });
-    setBusy(false);
-    if (error || !data) return toast.error(error?.message ?? "Could not create link");
-    setLink({ url: data.signedUrl, expiresAt: Date.now() + seconds * 1000 });
+    try {
+      let url: string;
+      if (file.storage_provider === "s3") {
+        url = (await getObjLink({ data: { fileId: file.id, seconds } })).url;
+      } else {
+        const { data, error } = await supabase.storage.from("user-files").createSignedUrl(file.storage_path, seconds, { download: file.name });
+        if (error || !data) throw new Error("Could not create link");
+        url = data.signedUrl;
+      }
+      setLink({ url, expiresAt: Date.now() + seconds * 1000 });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not create link"); }
+    finally { setBusy(false); }
   };
 
   return (

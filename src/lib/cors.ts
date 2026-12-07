@@ -4,7 +4,7 @@ export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, X-API-Key, X-Requested-With, Accept, Origin, Content-Length",
+    "Content-Type, Authorization, Idempotency-Key, X-API-Key, X-Requested-With, Accept, Origin, Content-Length",
   "Access-Control-Expose-Headers":
     "X-RateLimit-Limit, X-RateLimit-Remaining, X-Quota-Remaining, Retry-After",
   "Access-Control-Max-Age": "86400",

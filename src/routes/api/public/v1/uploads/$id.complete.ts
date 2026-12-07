@@ -31,6 +31,11 @@ export const Route = createFileRoute("/api/public/v1/uploads/$id/complete")({
           if (!uploaded.has(i)) return jsonError(`missing chunk ${i}`, 409);
         }
 
+        if (sess.folder_id) {
+          const { data: folder } = await supabaseAdmin.from("folders").select("id").eq("id", String(sess.folder_id)).eq("user_id", caller.userId).maybeSingle();
+          if (!folder) return jsonError("Folder not found", 404);
+        }
+
         // Download & concat all chunks
         const bucket = supabaseAdmin.storage.from("user-files");
         const parts: Uint8Array[] = [];

@@ -34,6 +34,11 @@ export const Route = createFileRoute("/api/public/v1/files/upload")({
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+        if (folderId) {
+          const { data: folder } = await supabaseAdmin.from("folders").select("id").eq("id", String(folderId)).eq("user_id", caller.userId).maybeSingle();
+          if (!folder) return apiError("not_found", "Folder not found");
+        }
+
         // Quota check
         const { data: prof } = await supabaseAdmin.from("profiles").select("storage_used, storage_quota").eq("id", caller.userId).maybeSingle();
         if (prof && Number(prof.storage_used) + file.size > Number(prof.storage_quota)) {

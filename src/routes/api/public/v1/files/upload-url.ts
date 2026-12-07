@@ -25,6 +25,11 @@ export const Route = createFileRoute("/api/public/v1/files/upload-url")({
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+        if (body?.folder_id) {
+          const { data: folder } = await supabaseAdmin.from("folders").select("id").eq("id", String(body?.folder_id)).eq("user_id", caller.userId).maybeSingle();
+          if (!folder) return apiError("not_found", "Folder not found");
+        }
+
         if (size) {
           const { data: prof } = await supabaseAdmin
             .from("profiles").select("storage_used, storage_quota").eq("id", caller.userId).maybeSingle();

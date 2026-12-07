@@ -25,6 +25,7 @@ export const Route = createFileRoute("/api/public/v1/files/batch")({
           .eq("user_id", caller.userId).in("id", ids);
         const rows = owned ?? [];
         const okIds = rows.map((r) => r.id);
+        const failedIds: string[] = [];
         const missing = ids.filter((id) => !okIds.includes(id));
         if (okIds.length) {
           if (action === "move") {
@@ -47,12 +48,12 @@ export const Route = createFileRoute("/api/public/v1/files/batch")({
             }
             const failed = okIds.filter((id) => !deleted.includes(id));
             okIds.splice(0, okIds.length, ...deleted);
-            missing.push(...failed);
+            failedIds.push(...failed);
             const { data: p } = await supabaseAdmin.from("profiles").select("storage_used").eq("id", caller.userId).maybeSingle();
             await supabaseAdmin.from("profiles").update({ storage_used: Math.max(0, Number(p?.storage_used ?? 0) - freed) }).eq("id", caller.userId);
           }
         }
-        return json({ action, processed: okIds, not_found: missing });
+        return json({ action, processed: okIds, not_found: missing, failed: failedIds });
       },
     },
   },

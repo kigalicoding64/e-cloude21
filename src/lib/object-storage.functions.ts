@@ -34,6 +34,11 @@ export const setObjectStorageEnabled = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ enabled: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    if (data.enabled) {
+      const s = await import("@/lib/object-storage.server");
+      if (s.s3Missing().length) throw new Error("Configure storage credentials before enabling uploads");
+      await s.s3Check();
+    }
     const { error } = await context.supabase.from("app_settings")
       .upsert({ key: "object_storage", value: { enabled: data.enabled }, updated_at: new Date().toISOString() });
     if (error) throw new Error(error.message);
@@ -64,13 +69,20 @@ export const finishObjectUpload = createServerFn({ method: "POST" })
     const s = await import("@/lib/object-storage.server");
     const size = await s.s3Head(data.key);
     if (size === null) throw new Error("Upload not found in storage");
+    const { data: existing } = await context.supabase.from("files").select("id,size").eq("user_id", context.userId).eq("storage_path", data.key).maybeSingle();
+    if (existing) return { ok: true, size: existing.size };
+    const { data: prof } = await context.supabase.from("profiles").select("storage_used,storage_quota").eq("id", context.userId).maybeSingle();
+    if (!prof || Number(prof.storage_used) + size > Number(prof.storage_quota)) throw new Error("Storage quota exceeded");
+    if (data.folderId) {
+      const { data: folder } = await context.supabase.from("folders").select("id").eq("id", data.folderId).eq("user_id", context.userId).maybeSingle();
+      if (!folder) throw new Error("Folder not found");
+    }
     const { error } = await context.supabase.from("files").insert({
       user_id: context.userId, folder_id: data.folderId, name: data.name, size,
       mime_type: data.mime || "application/octet-stream",
       storage_path: data.key, storage_provider: "s3", external_id: data.key,
     });
     if (error) throw new Error(error.message);
-    const { data: prof } = await context.supabase.from("profiles").select("storage_used").eq("id", context.userId).maybeSingle();
     await context.supabase.from("profiles").update({ storage_used: Number(prof?.storage_used ?? 0) + size }).eq("id", context.userId);
     return { ok: true, size };
   });
@@ -78,13 +90,20 @@ export const finishObjectUpload = createServerFn({ method: "POST" })
 // Owner (via RLS) gets a 60-second download link.
 export const getObjectDownloadLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ fileId: z.string().uuid() }).parse(d))
+  .inputValidator((d) => z.object({ fileId: z.string().uuid(), seconds: z.number().int().min(30).max(604800).default(60), secret: z.string().max(1000).optional(), kind: z.enum(["password", "pin"]).optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: f } = await context.supabase.from("files")
-      .select("id, name, storage_provider, external_id").eq("id", data.fileId).maybeSingle();
+      .select("id, name, storage_provider, external_id, password_hash, pin_hash, is_trashed").eq("id", data.fileId).eq("user_id", context.userId).maybeSingle();
     if (!f || f.storage_provider !== "s3" || !f.external_id) throw new Error("File not found");
+    if (f.is_trashed) throw new Error("File is in Trash");
+    if (f.password_hash || f.pin_hash) {
+      const kind = f.password_hash ? "password" : "pin";
+      const { sha256Hex } = await import("@/lib/hash");
+      const { lockHashInput } = await import("@/lib/file-lock");
+      if (!data.secret || data.kind !== kind || await sha256Hex(lockHashInput(kind, data.secret)) !== (kind === "password" ? f.password_hash : f.pin_hash)) throw new Error("File is locked");
+    }
     const s = await import("@/lib/object-storage.server");
-    return { url: await s.s3DownloadUrl(f.external_id, f.name) };
+    return { url: await s.s3DownloadUrl(f.external_id, f.name, data.seconds) };
   });
 
 // Owner (via RLS) removes the bucket object for an S3-stored file.

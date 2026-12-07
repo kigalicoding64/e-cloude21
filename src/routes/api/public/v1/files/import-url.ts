@@ -36,6 +36,11 @@ export const Route = createFileRoute("/api/public/v1/files/import-url")({
         if (buf.byteLength > MAX) return apiError("payload_too_large", "Remote file too large (max 100MB)");
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        if (parsed.data.folder_id) {
+          const { data: folder } = await supabaseAdmin.from("folders").select("id").eq("id", String(parsed.data.folder_id)).eq("user_id", caller.userId).maybeSingle();
+          if (!folder) return apiError("not_found", "Folder not found");
+        }
+
         const { data: prof } = await supabaseAdmin.from("profiles").select("storage_used, storage_quota").eq("id", caller.userId).maybeSingle();
         if (prof && Number(prof.storage_used) + buf.byteLength > Number(prof.storage_quota)) return apiError("quota_exceeded", "Storage quota exceeded");
 

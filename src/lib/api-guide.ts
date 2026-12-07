@@ -75,7 +75,26 @@ r = requests.post("${api}/files/upload",
 file = r.json()["file"]
 \`\`\`
 
-## 4. Upload a large file (resumable chunks)
+## 4. Direct R2/S3 uploads and resumable chunks
+When an administrator enables R2/S3, API uploads, URL imports and completed
+chunk sessions store the final file there. Existing files retain their original storage.
+Download, share and MCP links automatically select the file's recorded provider.
+
+For a direct upload (recommended for larger files):
+1. POST ${api}/files/upload-url with JSON containing filename, size, mime_type.
+2. PUT the raw bytes to the returned upload_url, with the file's Content-Type.
+   Do not forward your E-Cloud API key to the bucket.
+3. POST ${api}/files/commit with storage_path, storage_provider (returned in step 1),
+   name and mime_type. The server verifies the actual stored size and quota.
+4. Keep the returned file id for downloads. Retries may use Idempotency-Key.
+
+Signed upload responses include their actual expiry. The bucket must allow PUT
+and GET from your website origin through CORS. Direct PUT limits are set by
+that storage provider; S3 multipart uploads are not implemented.
+
+The existing resumable chunk API is limited to 500 MB and stages chunks in
+built-in storage before storing the completed file in the selected provider.
+
 1. Start a session:
    \`POST ${api}/uploads/init\` with JSON
    \`{"filename":"video.mp4","size":123456789,"chunk_size":8388608}\`

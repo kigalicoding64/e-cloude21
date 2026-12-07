@@ -25,6 +25,11 @@ export const Route = createFileRoute("/api/public/v1/files/commit")({
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+        if (body?.folder_id) {
+          const { data: folder } = await supabaseAdmin.from("folders").select("id").eq("id", String(body?.folder_id)).eq("user_id", caller.userId).maybeSingle();
+          if (!folder) return apiError("not_found", "Folder not found");
+        }
+
         // Already committed? Return the existing row (natural idempotency).
         const { data: existing } = await supabaseAdmin
           .from("files")
