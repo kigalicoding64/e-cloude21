@@ -16,3 +16,4 @@
 - Cloudflare R2/S3 storage lives in src/lib/object-storage.*; browser uploads via 15-min presigned PUT under the caller's user-id prefix, server verifies with HEAD before recording. Why: big files skip the app server and keys stay server-side.
 - File storage dispatch lives in src/lib/file-storage.server.ts; authorize rows before dispatch and choose downloads/deletion from persisted provider, not the current toggle. Why: existing files remain accessible when storage settings change.
 - Validate direct-upload ownership with src/lib/storage-path.ts, rejecting dot segments before signing or committing. Why: URL normalization must not escape the caller's prefix.
+- Kero branded models live in src/lib/kero.ts (aliases, fallback order, branding) and run in the public chat gateway on the platform NVIDIA_API_KEY; prompts are never stored. Why: callers use only their E-Cloud key and never see upstream providers.

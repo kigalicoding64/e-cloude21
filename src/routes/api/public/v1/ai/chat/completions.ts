@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { authorize, apiError } from "@/lib/api-auth.server";
 import { corsPreflight, withCors } from "@/lib/cors";
 import { PROVIDERS, parseModelRef, isSafeBaseUrl } from "@/lib/ai-providers";
+import { isKeroModel, keroCandidates, prepareKeroBody, rebrandText, shouldFallback, NVIDIA_BASE_URL, type KeroAlias } from "@/lib/kero";
 
 export const Route = createFileRoute("/api/public/v1/ai/chat/completions")({
   server: {
@@ -17,6 +18,10 @@ export const Route = createFileRoute("/api/public/v1/ai/chat/completions")({
           body = (await request.json()) as Record<string, unknown>;
         } catch {
           return apiError("invalid_json", "Body must be JSON.");
+        }
+        if (isKeroModel(body.model)) {
+          if (!Array.isArray(body.messages)) return apiError("validation_failed", "messages must be an array.");
+          return withCors(await handleKero(body, body.model, auth.caller.userId));
         }
         const ref = parseModelRef(body.model);
         if (!ref) {
@@ -103,3 +108,52 @@ export const Route = createFileRoute("/api/public/v1/ai/chat/completions")({
     },
   },
 });
+
+// EGREED Kero: platform NVIDIA key, fallback across candidates, prompts never stored.
+async function handleKero(body: Record<string, unknown>, alias: KeroAlias, userId: string): Promise<Response> {
+  const key = process.env["NVIDIA_API_KEY"];
+  if (!key) return apiError("service_unavailable", "Kero models are not set up yet.");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: setting } = await supabaseAdmin.from("app_settings").select("value").eq("key", "kero_models").maybeSingle();
+  const available = (setting?.value as { available?: string[] } | null)?.available ?? null;
+  const streamed = body.stream === true;
+  const started = Date.now();
+  const log = (status: number, pt: number | null, ct: number | null) =>
+    supabaseAdmin.from("ai_provider_requests").insert({
+      owner_id: userId, key_id: null, provider: "kero", model: alias, status,
+      latency_ms: Date.now() - started, prompt_tokens: pt, completion_tokens: ct, estimated_cost_usd: 0, streamed,
+    }).then(() => {}, () => {});
+  let last = 502;
+  for (const model of keroCandidates(alias, available)) {
+    let up: Response;
+    try {
+      up = await fetch(`${NVIDIA_BASE_URL}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify(prepareKeroBody(body, model)),
+        signal: AbortSignal.timeout(90_000),
+      });
+    } catch {
+      last = 502;
+      continue;
+    }
+    if (shouldFallback(up.status)) { last = up.status; await up.body?.cancel(); continue; }
+    const headers = { "Content-Type": up.headers.get("content-type") ?? "application/json", "X-Kero-Model": alias };
+    if (streamed && up.ok && up.body) {
+      await log(up.status, null, null);
+      const enc = new TextEncoder();
+      const dec = new TextDecoder();
+      const rebranded = up.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, c) { c.enqueue(enc.encode(rebrandText(dec.decode(chunk, { stream: true }), alias, model))); },
+      }));
+      return new Response(rebranded, { status: 200, headers });
+    }
+    const text = rebrandText(await up.text(), alias, model);
+    let pt: number | null = null, ct: number | null = null;
+    try { const u = (JSON.parse(text) as { usage?: { prompt_tokens?: number; completion_tokens?: number } }).usage; pt = u?.prompt_tokens ?? null; ct = u?.completion_tokens ?? null; } catch { /* non-JSON */ }
+    await log(up.status, pt, ct);
+    return new Response(text, { status: up.status, headers });
+  }
+  await log(last, null, null);
+  return apiError(last === 429 ? "rate_limited" : "service_unavailable", "All Kero models are busy right now. Try again shortly.");
+}

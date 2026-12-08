@@ -13,6 +13,8 @@ import { KeyRound, Trash2, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { PROVIDERS, PROVIDER_IDS, type ProviderId } from "@/lib/ai-providers";
 import { addProviderKey } from "@/lib/ai-provider-keys.functions";
+import { syncKeroModels } from "@/lib/kero.functions";
+import { KERO_MODELS } from "@/lib/kero";
 import { PUBLIC_BASE_URL } from "@/lib/site";
 
 export const Route = createFileRoute("/_authenticated/ai/provider-keys")({
@@ -139,6 +141,8 @@ const res = await client.chat.completions.create({
         )}
       </Card>
 
+      <KeroCard />
+
       <Card className="p-6 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Use it from any app</h2>
@@ -150,5 +154,43 @@ const res = await client.chat.completions.create({
         <pre className="overflow-x-auto rounded-md bg-muted p-4 text-xs"><code>{example}</code></pre>
       </Card>
     </div>
+  );
+}
+
+function KeroCard() {
+  const sync = useServerFn(syncKeroModels);
+  const run = useMutation({
+    mutationFn: () => sync(),
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Could not check models"),
+  });
+  const r = run.data;
+  return (
+    <Card className="p-6 space-y-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+        <div className="min-w-0">
+          <h2 className="font-semibold">EGREED Kero models</h2>
+          <p className="text-sm text-muted-foreground">Ready-made models anyone can use with just their E-Cloud key. If one is busy, the next is tried automatically. Chats are not saved.</p>
+        </div>
+        <Button size="sm" variant="outline" className="shrink-0" onClick={() => run.mutate()} disabled={run.isPending}>
+          {run.isPending ? "Checking…" : "Check models (admin)"}
+        </Button>
+      </div>
+      {r && !r.configured && <p className="text-sm text-destructive">The NVIDIA key hasn't been added yet.</p>}
+      {r?.error && <p className="text-sm text-destructive">{r.error}</p>}
+      {r?.configured && !r.error && <p className="text-sm text-muted-foreground">{r.total} models found on the NVIDIA key.</p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {Object.entries(KERO_MODELS).map(([alias, m]) => {
+          const live = r?.aliases.find((a) => a.alias === alias)?.live.length;
+          return (
+            <div key={alias} className="rounded-md border p-3">
+              <div className="flex items-center gap-2 font-medium"><code>{alias}</code>
+                {live !== undefined && <Badge variant={live ? "secondary" : "destructive"}>{live ? `${live} ready` : "none ready"}</Badge>}
+              </div>
+              <p className="text-xs text-muted-foreground">{m.description}</p>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
