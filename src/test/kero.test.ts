@@ -7,7 +7,7 @@ describe("kero", () => {
     expect(isKeroModel("openai/gpt-4o")).toBe(false);
   });
   it("drops models discovery says are unavailable", () => {
-    expect(keroCandidates("kero-coder", ["meta/llama-3.3-70b-instruct"])).toEqual(["meta/llama-3.3-70b-instruct"]);
+    expect(keroCandidates("kero-coder", ["google/gemma-3-12b-it"])).toEqual(["google/gemma-3-12b-it"]);
   });
   it("falls back on rate limit and outage, not on bad requests", () => {
     expect(shouldFallback(429)).toBe(true);

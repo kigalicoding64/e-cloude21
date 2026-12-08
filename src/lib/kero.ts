@@ -8,22 +8,22 @@ export const KERO_MODELS: Record<KeroAlias, { label: string; description: string
   "kero-chat": {
     label: "Kero Chat",
     description: "General assistant for everyday questions and writing.",
-    candidates: ["meta/llama-3.3-70b-instruct", "qwen/qwen2.5-72b-instruct", "mistralai/mixtral-8x22b-instruct-v0.1"],
+    candidates: ["mistralai/mistral-large-4-1t-a52b", "moonshotai/kimi-k3.1-pro", "google/gemma-3-12b-it"],
   },
   "kero-reason": {
     label: "Kero Reason",
     description: "Step-by-step thinking for harder problems.",
-    candidates: ["deepseek-ai/deepseek-r1", "qwen/qwq-32b", "meta/llama-3.3-70b-instruct"],
+    candidates: ["nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "nvidia/cosmos-reason2-8b", "mistralai/mistral-large-4-1t-a52b"],
   },
   "kero-coder": {
     label: "Kero Coder",
     description: "Writing and explaining code.",
-    candidates: ["qwen/qwen2.5-coder-32b-instruct", "meta/llama-3.3-70b-instruct"],
+    candidates: ["bigcode/starcoder2-15b", "mistralai/mistral-large-4-1t-a52b", "google/gemma-3-12b-it"],
   },
   "kero-fast": {
     label: "Kero Fast",
     description: "Quick, low-cost replies.",
-    candidates: ["meta/llama-3.1-8b-instruct", "google/gemma-2-9b-it", "meta/llama-3.3-70b-instruct"],
+    candidates: ["google/gemma-3-4b-it", "z-ai/glm-5.3-flash", "minimaxai/minimax-m3.1-flash"],
   },
 };
 
