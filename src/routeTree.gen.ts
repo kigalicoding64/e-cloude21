@@ -97,6 +97,7 @@ import { Route as ApiV1FilesIndexRouteImport } from './routes/api/v1/files/index
 import { Route as ApiV1FilesIdRouteImport } from './routes/api/v1/files/$id'
 import { Route as ApiV1FoldersIndexRouteImport } from './routes/api/v1/folders/index'
 import { Route as ApiPublicV1AgentHeartbeatRouteImport } from './routes/api/public/v1/agent/heartbeat'
+import { Route as ApiPublicV1AiModelsRouteImport } from './routes/api/public/v1/ai/models'
 import { Route as ApiPublicV1ChatSlugRouteImport } from './routes/api/public/v1/chat.$slug'
 import { Route as ApiPublicV1FilesIndexRouteImport } from './routes/api/public/v1/files/index'
 import { Route as ApiPublicV1FilesIdRouteImport } from './routes/api/public/v1/files/$id'
@@ -583,6 +584,11 @@ const ApiPublicV1AgentHeartbeatRoute =
     path: '/api/public/v1/agent/heartbeat',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicV1AiModelsRoute = ApiPublicV1AiModelsRouteImport.update({
+  id: '/api/public/v1/ai/models',
+  path: '/api/public/v1/ai/models',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1ChatSlugRoute = ApiPublicV1ChatSlugRouteImport.update({
   id: '/api/public/v1/chat/$slug',
   path: '/api/public/v1/chat/$slug',
@@ -797,6 +803,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/files/': typeof ApiV1FilesIndexRoute
   '/api/v1/folders/': typeof ApiV1FoldersIndexRoute
   '/api/public/v1/agent/heartbeat': typeof ApiPublicV1AgentHeartbeatRoute
+  '/api/public/v1/ai/models': typeof ApiPublicV1AiModelsRoute
   '/api/public/v1/chat/$slug': typeof ApiPublicV1ChatSlugRoute
   '/api/public/v1/files/$id': typeof ApiPublicV1FilesIdRouteWithChildren
   '/api/public/v1/files/batch': typeof ApiPublicV1FilesBatchRoute
@@ -909,6 +916,7 @@ export interface FileRoutesByTo {
   '/api/v1/files': typeof ApiV1FilesIndexRoute
   '/api/v1/folders': typeof ApiV1FoldersIndexRoute
   '/api/public/v1/agent/heartbeat': typeof ApiPublicV1AgentHeartbeatRoute
+  '/api/public/v1/ai/models': typeof ApiPublicV1AiModelsRoute
   '/api/public/v1/chat/$slug': typeof ApiPublicV1ChatSlugRoute
   '/api/public/v1/files/$id': typeof ApiPublicV1FilesIdRouteWithChildren
   '/api/public/v1/files/batch': typeof ApiPublicV1FilesBatchRoute
@@ -1023,6 +1031,7 @@ export interface FileRoutesById {
   '/api/v1/files/': typeof ApiV1FilesIndexRoute
   '/api/v1/folders/': typeof ApiV1FoldersIndexRoute
   '/api/public/v1/agent/heartbeat': typeof ApiPublicV1AgentHeartbeatRoute
+  '/api/public/v1/ai/models': typeof ApiPublicV1AiModelsRoute
   '/api/public/v1/chat/$slug': typeof ApiPublicV1ChatSlugRoute
   '/api/public/v1/files/$id': typeof ApiPublicV1FilesIdRouteWithChildren
   '/api/public/v1/files/batch': typeof ApiPublicV1FilesBatchRoute
@@ -1137,6 +1146,7 @@ export interface FileRouteTypes {
     | '/api/v1/files/'
     | '/api/v1/folders/'
     | '/api/public/v1/agent/heartbeat'
+    | '/api/public/v1/ai/models'
     | '/api/public/v1/chat/$slug'
     | '/api/public/v1/files/$id'
     | '/api/public/v1/files/batch'
@@ -1249,6 +1259,7 @@ export interface FileRouteTypes {
     | '/api/v1/files'
     | '/api/v1/folders'
     | '/api/public/v1/agent/heartbeat'
+    | '/api/public/v1/ai/models'
     | '/api/public/v1/chat/$slug'
     | '/api/public/v1/files/$id'
     | '/api/public/v1/files/batch'
@@ -1362,6 +1373,7 @@ export interface FileRouteTypes {
     | '/api/v1/files/'
     | '/api/v1/folders/'
     | '/api/public/v1/agent/heartbeat'
+    | '/api/public/v1/ai/models'
     | '/api/public/v1/chat/$slug'
     | '/api/public/v1/files/$id'
     | '/api/public/v1/files/batch'
@@ -1446,6 +1458,7 @@ export interface RootRouteChildren {
   ApiV1FilesIndexRoute: typeof ApiV1FilesIndexRoute
   ApiV1FoldersIndexRoute: typeof ApiV1FoldersIndexRoute
   ApiPublicV1AgentHeartbeatRoute: typeof ApiPublicV1AgentHeartbeatRoute
+  ApiPublicV1AiModelsRoute: typeof ApiPublicV1AiModelsRoute
   ApiPublicV1ChatSlugRoute: typeof ApiPublicV1ChatSlugRoute
   ApiPublicV1FilesIdRoute: typeof ApiPublicV1FilesIdRouteWithChildren
   ApiPublicV1FilesBatchRoute: typeof ApiPublicV1FilesBatchRoute
@@ -2085,6 +2098,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1AgentHeartbeatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/ai/models': {
+      id: '/api/public/v1/ai/models'
+      path: '/api/public/v1/ai/models'
+      fullPath: '/api/public/v1/ai/models'
+      preLoaderRoute: typeof ApiPublicV1AiModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/chat/$slug': {
       id: '/api/public/v1/chat/$slug'
       path: '/api/public/v1/chat/$slug'
@@ -2449,6 +2469,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1FilesIndexRoute: ApiV1FilesIndexRoute,
   ApiV1FoldersIndexRoute: ApiV1FoldersIndexRoute,
   ApiPublicV1AgentHeartbeatRoute: ApiPublicV1AgentHeartbeatRoute,
+  ApiPublicV1AiModelsRoute: ApiPublicV1AiModelsRoute,
   ApiPublicV1ChatSlugRoute: ApiPublicV1ChatSlugRoute,
   ApiPublicV1FilesIdRoute: ApiPublicV1FilesIdRouteWithChildren,
   ApiPublicV1FilesBatchRoute: ApiPublicV1FilesBatchRoute,

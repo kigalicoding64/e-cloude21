@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { authorize, apiError } from "@/lib/api-auth.server";
 import { corsPreflight, withCors } from "@/lib/cors";
 import { PROVIDERS, parseModelRef, isSafeBaseUrl } from "@/lib/ai-providers";
-import { isKeroModel, keroCandidates, prepareKeroBody, rebrandText, shouldFallback, NVIDIA_BASE_URL, type KeroAlias } from "@/lib/kero";
+import { resolveKero, keroCandidates, prepareKeroBody, rebrandText, shouldFallback, NVIDIA_BASE_URL, type KeroAlias } from "@/lib/kero";
 
 export const Route = createFileRoute("/api/public/v1/ai/chat/completions")({
   server: {
@@ -19,9 +19,11 @@ export const Route = createFileRoute("/api/public/v1/ai/chat/completions")({
         } catch {
           return apiError("invalid_json", "Body must be JSON.");
         }
-        if (isKeroModel(body.model)) {
+        const keroTier = resolveKero(body.model, body.messages);
+        if (keroTier) {
           if (!Array.isArray(body.messages)) return apiError("validation_failed", "messages must be an array.");
-          return withCors(await handleKero(body, body.model, auth.caller.userId));
+          // Responses are branded with the id the caller sent (e.g. "kero").
+          return withCors(await handleKero(body, keroTier, auth.caller.userId, String(body.model)));
         }
         const ref = parseModelRef(body.model);
         if (!ref) {
@@ -110,7 +112,7 @@ export const Route = createFileRoute("/api/public/v1/ai/chat/completions")({
 });
 
 // EGREED Kero: platform NVIDIA key, fallback across candidates, prompts never stored.
-async function handleKero(body: Record<string, unknown>, alias: KeroAlias, userId: string): Promise<Response> {
+async function handleKero(body: Record<string, unknown>, alias: KeroAlias, userId: string, shown: string = alias): Promise<Response> {
   const key = process.env["NVIDIA_API_KEY"];
   if (!key) return apiError("service_unavailable", "Kero models are not set up yet.");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -138,17 +140,17 @@ async function handleKero(body: Record<string, unknown>, alias: KeroAlias, userI
       continue;
     }
     if (shouldFallback(up.status)) { last = up.status; await up.body?.cancel(); continue; }
-    const headers = { "Content-Type": up.headers.get("content-type") ?? "application/json", "X-Kero-Model": alias };
+    const headers = { "Content-Type": up.headers.get("content-type") ?? "application/json", "X-Kero-Model": shown };
     if (streamed && up.ok && up.body) {
       await log(up.status, null, null);
       const enc = new TextEncoder();
       const dec = new TextDecoder();
       const rebranded = up.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-        transform(chunk, c) { c.enqueue(enc.encode(rebrandText(dec.decode(chunk, { stream: true }), alias, model))); },
+        transform(chunk, c) { c.enqueue(enc.encode(rebrandText(dec.decode(chunk, { stream: true }), shown, model))); },
       }));
       return new Response(rebranded, { status: 200, headers });
     }
-    const text = rebrandText(await up.text(), alias, model);
+    const text = rebrandText(await up.text(), shown, model);
     let pt: number | null = null, ct: number | null = null;
     try { const u = (JSON.parse(text) as { usage?: { prompt_tokens?: number; completion_tokens?: number } }).usage; pt = u?.prompt_tokens ?? null; ct = u?.completion_tokens ?? null; } catch { /* non-JSON */ }
     await log(up.status, pt, ct);

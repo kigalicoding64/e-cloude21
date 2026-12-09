@@ -7,7 +7,7 @@ describe("kero", () => {
     expect(isKeroModel("openai/gpt-4o")).toBe(false);
   });
   it("drops models discovery says are unavailable", () => {
-    expect(keroCandidates("kero-coder", ["google/gemma-3-12b-it"])).toEqual(["google/gemma-3-12b-it"]);
+    expect(keroCandidates("kero-coder", ["z-ai/glm-5.3-flash"])).toEqual(["z-ai/glm-5.3-flash"]);
   });
   it("falls back on rate limit and outage, not on bad requests", () => {
     expect(shouldFallback(429)).toBe(true);
@@ -20,5 +20,17 @@ describe("kero", () => {
     expect(b.model).toBe("meta/x");
     expect((b.messages as unknown[]).length).toBe(2);
     expect(rebrandText('{"model":"meta/x"}', "kero-chat", "meta/x")).toBe('{"model":"kero-chat"}');
+  });
+});
+
+import { routeKero, resolveKero } from "@/lib/kero";
+describe("kero auto router", () => {
+  it("routes code to kero-coder", () => expect(routeKero([{ role: "user", content: "Fix this python function please" }])).toBe("kero-coder"));
+  it("routes reasoning to kero-reason", () => expect(routeKero([{ role: "user", content: "Solve this equation step by step: 3x + 7 = 22, and show the logic carefully." }])).toBe("kero-reason"));
+  it("routes short chat to kero-fast", () => expect(routeKero([{ role: "user", content: "Hello!" }])).toBe("kero-fast"));
+  it("resolves kero and tiers, rejects others", () => {
+    expect(resolveKero("kero-coder", [])).toBe("kero-coder");
+    expect(resolveKero("kero", [{ role: "user", content: "hi" }])).toBe("kero-fast");
+    expect(resolveKero("openai/gpt-4o", [])).toBeNull();
   });
 });
