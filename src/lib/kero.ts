@@ -96,3 +96,26 @@ export function prepareKeroBody(body: Record<string, unknown>, upstreamModel: st
 export function rebrandText(text: string, alias: string, upstreamModel: string): string {
   return text.split(JSON.stringify(upstreamModel)).join(JSON.stringify(alias));
 }
+
+export type ModelCapability = "Chat" | "Reasoning" | "Coding" | "Vision" | "Embedding" | "Safety" | "Translation" | "Detection" | "Routing";
+
+/** Best-effort capability from the upstream model id (NVIDIA lists no capability field). */
+export function modelCapability(id: string): ModelCapability {
+  const s = id.toLowerCase();
+  if (/embed|retriever|nvclip/.test(s)) return "Embedding";
+  if (/safety|guard|pii/.test(s)) return "Safety";
+  if (/detector|calibration/.test(s)) return "Detection";
+  if (/translate/.test(s)) return "Translation";
+  if (/decider/.test(s)) return "Routing";
+  if (/coder|starcoder|laguna/.test(s)) return "Coding";
+  if (/reason/.test(s)) return "Reasoning";
+  if (/-vl-|vision|omni/.test(s)) return "Vision";
+  return "Chat";
+}
+
+/** Kero tiers that use this upstream model, with its position (1 = primary). */
+export function keroBranding(id: string): { alias: KeroAlias; rank: number }[] {
+  return (Object.keys(KERO_MODELS) as KeroAlias[])
+    .map((alias) => ({ alias, rank: KERO_MODELS[alias].candidates.indexOf(id) + 1 }))
+    .filter((b) => b.rank > 0);
+}

@@ -191,6 +191,36 @@ function KeroCard() {
           );
         })}
       </div>
+      {r?.models && r.models.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">All models on the NVIDIA key (admin view)</h3>
+          <div className="overflow-x-auto rounded-md border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left">
+                <tr><th className="p-2">Real model</th><th className="p-2">Provider</th><th className="p-2">Capability</th><th className="p-2">Branded as</th></tr>
+              </thead>
+              <tbody>
+                {r.models.map((m) => (
+                  <tr key={m.id} className="border-t">
+                    <td className="p-2 font-mono text-xs break-all">{m.id}</td>
+                    <td className="p-2">{m.provider}</td>
+                    <td className="p-2"><Badge variant="outline">{m.capability}</Badge></td>
+                    <td className="p-2">
+                      {m.branding.length ? (
+                        <div className="flex flex-wrap gap-1">
+                          {m.branding.map((b) => (
+                            <Badge key={b.alias} variant="secondary">{b.alias} · {b.rank === 1 ? "primary" : `backup ${b.rank - 1}`}</Badge>
+                          ))}
+                        </div>
+                      ) : <span className="text-xs text-muted-foreground">Not used by Kero</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

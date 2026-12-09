@@ -34,3 +34,16 @@ describe("kero auto router", () => {
     expect(resolveKero("openai/gpt-4o", [])).toBeNull();
   });
 });
+
+import { modelCapability, keroBranding } from "@/lib/kero";
+describe("kero inventory", () => {
+  it("classifies capability", () => {
+    expect(modelCapability("nvidia/nv-embedqa-mistral-7b-v2")).toBe("Embedding");
+    expect(modelCapability("poolside/laguna-xs-2.1")).toBe("Coding");
+    expect(modelCapability("fastino/gliner2-pii")).toBe("Safety");
+  });
+  it("finds branding rank", () => {
+    expect(keroBranding("poolside/laguna-xs-2.1")).toEqual([{ alias: "kero-coder", rank: 1 }]);
+    expect(keroBranding("x/none")).toEqual([]);
+  });
+});
