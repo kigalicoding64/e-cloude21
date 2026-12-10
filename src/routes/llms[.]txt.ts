@@ -77,7 +77,8 @@ GET    /uploads/{id}                  Session status incl. missing_chunks[] (sco
 POST   /uploads/{id}/complete         Assemble chunks into a file (scope: upload)
 DELETE /uploads/{id}                  Abort session (scope: upload)
 GET    /shares/{token}                Resolve a public share link (no auth)
-POST   /chat/{model}                  OpenAI-compatible chat completion (AI gateway key)
+GET    /ai/models                     List Kero models (scope: ai)
+POST   /ai/chat/completions           OpenAI-compatible chat, model "kero" auto-routes (scope: ai)
 
 ## Workflow: upload a small file
 1. POST ${api}/files/upload with header \`X-API-Key\` and multipart body field \`file\`

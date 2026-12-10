@@ -1,7 +1,7 @@
 // Consistent JSON error format + machine-readable error codes for the public API.
 // Pure logic only — safe to import from client and server code.
 
-export const API_SCOPES = ["read", "download", "upload", "manage"] as const;
+export const API_SCOPES = ["read", "download", "upload", "manage", "ai"] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 
 export const SCOPE_DESCRIPTIONS: Record<ApiScope, string> = {
@@ -9,6 +9,7 @@ export const SCOPE_DESCRIPTIONS: Record<ApiScope, string> = {
   download: "Mint signed download URLs and fetch file contents",
   upload: "Create files: direct, signed-URL and chunked uploads",
   manage: "Rename, move, favorite, trash and delete files and folders",
+  ai: "Use Kero and AI Hub models (chat completions, model list)",
 };
 
 export function normalizeScopes(input: unknown): ApiScope[] {

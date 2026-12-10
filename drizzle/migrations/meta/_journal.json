@@ -43,6 +43,13 @@
       "when": 1793970143968,
       "tag": "0005_widget_knowledge",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796873498498,
+      "tag": "0006_api_keys_ai_scope",
+      "breakpoints": true
     }
   ]
 }

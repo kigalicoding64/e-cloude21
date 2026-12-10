@@ -47,6 +47,7 @@ export const Route = createFileRoute("/api/public/v1/me")({
             download: caller.scopes.includes("download"),
             upload: caller.scopes.includes("upload"),
             manage: caller.scopes.includes("manage"),
+            ai: caller.scopes.includes("ai"),
           },
           files: fileCount ?? 0,
           storage: {

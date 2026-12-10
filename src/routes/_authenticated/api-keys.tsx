@@ -31,7 +31,7 @@ function ApiKeysPage() {
   const [newOpen, setNewOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [createdKey, setCreatedKey] = useState<string | null>(null);
-  const [scopes, setScopes] = useState<ApiScope[]>(["read", "download", "upload", "manage"]);
+  const [scopes, setScopes] = useState<ApiScope[]>([...API_SCOPES]);
 
   const { data: keys = [] } = useQuery({
     queryKey: ["api-keys", user?.id],
@@ -90,6 +90,13 @@ function ApiKeysPage() {
             </div>
             <div className="mt-4 space-y-2">
               <Label>Permissions (scopes)</Label>
+              <label className="flex items-center gap-3 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm font-medium">
+                <Checkbox
+                  checked={scopes.length === API_SCOPES.length}
+                  onCheckedChange={(c) => setScopes(c ? [...API_SCOPES] : [])}
+                />
+                <span>All access <span className="block text-xs font-normal text-muted-foreground">Storage and AI — everything below</span></span>
+              </label>
               {API_SCOPES.map((s) => (
                 <label key={s} className="flex items-start gap-3 rounded-md border border-border p-3 text-sm">
                   <Checkbox

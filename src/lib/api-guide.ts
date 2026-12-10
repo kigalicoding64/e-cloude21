@@ -21,6 +21,8 @@ export function buildApiGuideMarkdown(): string {
    - \`download\` — mint signed download URLs
    - \`upload\` — upload files (direct or resumable)
    - \`manage\` — rename, move, delete files and folders
+   - \`ai\` — use Kero AI models (\`/ai/chat/completions\`, \`/ai/models\`)
+   - Tick **All access** to grant every scope at once (storage + AI)
 4. Copy the key. It looks like \`eck_live_xxxxxxxxxxxx\`. Keep it secret.
 
 ## 2. Authenticate every request
@@ -131,6 +133,25 @@ curl -O "<download_url>"   # no API key needed on the signed URL itself
 - \`POST /folders\` — create folder, body \`{"name":"Invoices","parent_id":null}\`
 - \`PATCH /folders/{id}\` / \`DELETE /folders/{id}\` — rename/move, delete empty folder
 - \`GET /shares/{token}\` — resolve a public share link (no auth)
+
+## 7b. Kero AI (scope: ai)
+OpenAI-compatible. Point any OpenAI SDK at \`${api}/ai\` with your E-Cloud key.
+Models: \`kero\` (auto-routes each request), \`kero-chat\`, \`kero-reason\`,
+\`kero-coder\`, \`kero-fast\`. List them with \`GET ${api}/ai/models\`.
+
+\`\`\`bash
+curl ${api}/ai/chat/completions \\
+  -H "Authorization: Bearer eck_live_xxx" -H "Content-Type: application/json" \\
+  -d '{"model":"kero","messages":[{"role":"user","content":"Hello"}],"stream":false}'
+\`\`\`
+
+\`\`\`js
+import OpenAI from "openai";
+const ai = new OpenAI({ apiKey: "eck_live_xxx", baseURL: "${api}/ai" });
+const r = await ai.chat.completions.create({ model: "kero", messages: [{ role: "user", content: "Hi" }] });
+\`\`\`
+Busy models fall back automatically; prompts are not stored. \`stream: true\` returns SSE.
+If all models are busy you get 503 \`service_unavailable\` (or 429 \`rate_limited\`) — retry after a few seconds.
 
 ## 8. Errors — always the same shape
 \`\`\`json

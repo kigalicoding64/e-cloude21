@@ -4,14 +4,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { authorize, apiError } from "@/lib/api-auth.server";
 import { corsPreflight, withCors } from "@/lib/cors";
 import { PROVIDERS, parseModelRef, isSafeBaseUrl } from "@/lib/ai-providers";
-import { resolveKero, keroCandidates, prepareKeroBody, rebrandText, shouldFallback, NVIDIA_BASE_URL, type KeroAlias } from "@/lib/kero";
+import { resolveKero, keroCandidates, prepareKeroBody, rebrandText, shouldFallback, fillEmptyContent, NVIDIA_BASE_URL, type KeroAlias } from "@/lib/kero";
 
 export const Route = createFileRoute("/api/public/v1/ai/chat/completions")({
   server: {
     handlers: {
       OPTIONS: async () => corsPreflight(),
       POST: async ({ request }) => {
-        const auth = await authorize(request, "read");
+        const auth = await authorize(request, "ai");
         if (auth.error) return auth.error;
         let body: Record<string, unknown>;
         try {
@@ -126,14 +126,17 @@ async function handleKero(body: Record<string, unknown>, alias: KeroAlias, userI
       latency_ms: Date.now() - started, prompt_tokens: pt, completion_tokens: ct, estimated_cost_usd: 0, streamed,
     }).then(() => {}, () => {});
   let last = 502;
+  const deadline = Date.now() + 120_000;
   for (const model of keroCandidates(alias, available)) {
+    const left = deadline - Date.now();
+    if (left < 5_000) break;
     let up: Response;
     try {
       up = await fetch(`${NVIDIA_BASE_URL}/chat/completions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
         body: JSON.stringify(prepareKeroBody(body, model)),
-        signal: AbortSignal.timeout(90_000),
+        signal: AbortSignal.timeout(Math.min(60_000, left)),
       });
     } catch {
       last = 502;
@@ -145,12 +148,21 @@ async function handleKero(body: Record<string, unknown>, alias: KeroAlias, userI
       await log(up.status, null, null);
       const enc = new TextEncoder();
       const dec = new TextDecoder();
+      let buf = "";
       const rebranded = up.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-        transform(chunk, c) { c.enqueue(enc.encode(rebrandText(dec.decode(chunk, { stream: true }), shown, model))); },
+        // Buffer to whole lines so a model name split across chunks is still rebranded.
+        transform(chunk, c) {
+          buf += dec.decode(chunk, { stream: true });
+          const i = buf.lastIndexOf("\n");
+          if (i < 0) return;
+          c.enqueue(enc.encode(rebrandText(buf.slice(0, i + 1), shown, model)));
+          buf = buf.slice(i + 1);
+        },
+        flush(c) { buf += dec.decode(); if (buf) c.enqueue(enc.encode(rebrandText(buf, shown, model))); },
       }));
       return new Response(rebranded, { status: 200, headers });
     }
-    const text = rebrandText(await up.text(), shown, model);
+    const text = fillEmptyContent(rebrandText(await up.text(), shown, model));
     let pt: number | null = null, ct: number | null = null;
     try { const u = (JSON.parse(text) as { usage?: { prompt_tokens?: number; completion_tokens?: number } }).usage; pt = u?.prompt_tokens ?? null; ct = u?.completion_tokens ?? null; } catch { /* non-JSON */ }
     await log(up.status, pt, ct);

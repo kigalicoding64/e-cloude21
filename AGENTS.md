@@ -18,3 +18,4 @@
 - Validate direct-upload ownership with src/lib/storage-path.ts, rejecting dot segments before signing or committing. Why: URL normalization must not escape the caller's prefix.
 - Kero branded models live in src/lib/kero.ts (aliases, fallback order, branding) and run in the public chat gateway on the platform NVIDIA_API_KEY; prompts are never stored. Why: callers use only their E-Cloud key and never see upstream providers.
 - Kero model ids "kero"/"kero-auto" route per request via routeKero in src/lib/kero.ts; GET /api/public/v1/ai/models lists only Kero ids. Why: callers see one brand and never upstream names.
+- API key scope "ai" gates /api/public/v1/ai/*; storage scopes never grant AI. Why: keys can be limited to storage or AI, and "All access" ticks every scope.

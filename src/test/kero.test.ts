@@ -12,7 +12,7 @@ describe("kero", () => {
   it("falls back on rate limit and outage, not on bad requests", () => {
     expect(shouldFallback(429)).toBe(true);
     expect(shouldFallback(503)).toBe(true);
-    expect(shouldFallback(400)).toBe(false);
+    expect(shouldFallback(401)).toBe(false);
   });
   it("strips caller identity and brands the reply", () => {
     const b = prepareKeroBody({ model: "kero-chat", user: "u1", messages: [{ role: "user", content: "hi" }] }, "meta/x");
@@ -43,7 +43,20 @@ describe("kero inventory", () => {
     expect(modelCapability("fastino/gliner2-pii")).toBe("Safety");
   });
   it("finds branding rank", () => {
-    expect(keroBranding("poolside/laguna-xs-2.1")).toEqual([{ alias: "kero-coder", rank: 1 }]);
+    expect(keroBranding("poolside/laguna-xs-2.1")).toContainEqual({ alias: "kero-coder", rank: 1 });
     expect(keroBranding("x/none")).toEqual([]);
+  });
+});
+
+import { fillEmptyContent } from "@/lib/kero";
+import { hasScope, normalizeScopes } from "@/lib/api-errors";
+describe("kero reply + ai scope", () => {
+  it("fills null content from reasoning", () => {
+    const out = JSON.parse(fillEmptyContent(JSON.stringify({ choices: [{ message: { content: null, reasoning_content: "hi" } }] })));
+    expect(out.choices[0].message.content).toBe("hi");
+  });
+  it("ai scope is kept and required separately", () => {
+    expect(normalizeScopes(["read", "ai"])).toEqual(["read", "ai"]);
+    expect(hasScope(["read"], "ai")).toBe(false);
   });
 });

@@ -10,22 +10,22 @@ export const KERO_MODELS: Record<KeroAlias, { label: string; description: string
   "kero-chat": {
     label: "Kero Chat",
     description: "General assistant for everyday questions and writing.",
-    candidates: ["moonshotai/kimi-k3.1-pro", "stepfun-ai/step-5-preview", "minimaxai/minimax-m3.1-flash", "mistralai/mistral-large-4-1t-a52b"],
+    candidates: ["mistralai/mistral-large-4-1t-a52b", "stepfun-ai/step-5-preview", "minimaxai/minimax-m3.1-flash", "moonshotai/kimi-k3.1-pro"],
   },
   "kero-reason": {
     label: "Kero Reason",
     description: "Step-by-step thinking for harder problems.",
-    candidates: ["nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "moonshotai/kimi-k3.1-pro", "thinkingmachines/inkling-2-small"],
+    candidates: ["nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "thinkingmachines/inkling-2-small", "moonshotai/kimi-k3.1-pro"],
   },
   "kero-coder": {
     label: "Kero Coder",
     description: "Writing and explaining code.",
-    candidates: ["poolside/laguna-xs-2.1", "z-ai/glm-5.3-flash", "moonshotai/kimi-k3.1-pro"],
+    candidates: ["poolside/laguna-xs-2.1", "mistralai/mistral-large-4-1t-a52b", "z-ai/glm-5.3-flash"],
   },
   "kero-fast": {
     label: "Kero Fast",
     description: "Quick, low-cost replies.",
-    candidates: ["z-ai/glm-5.3-flash", "minimaxai/minimax-m3.1-flash", "nvidia/nemotron-3.5-bolt-e4b", "google/gemma-3-4b-it"],
+    candidates: ["nvidia/nemotron-3.5-bolt-e4b", "poolside/laguna-xs-2.1", "minimaxai/minimax-m3.1-flash", "z-ai/glm-5.3-flash"],
   },
 };
 
@@ -80,7 +80,7 @@ export function keroCandidates(alias: KeroAlias, available?: string[] | null): s
 
 /** Retry the next candidate on rate limits, upstream outages, or a missing model. */
 export function shouldFallback(status: number): boolean {
-  return status === 404 || status === 408 || status === 429 || status >= 500;
+  return status === 400 || status === 404 || status === 408 || status === 422 || status === 429 || status >= 500;
 }
 
 type Msg = { role?: unknown; content?: unknown };
@@ -118,4 +118,20 @@ export function keroBranding(id: string): { alias: KeroAlias; rank: number }[] {
   return (Object.keys(KERO_MODELS) as KeroAlias[])
     .map((alias) => ({ alias, rank: KERO_MODELS[alias].candidates.indexOf(id) + 1 }))
     .filter((b) => b.rank > 0);
+}
+
+/** Reasoning models may leave `content` null and answer in `reasoning_content`; give callers a usable reply. */
+export function fillEmptyContent(json: string): string {
+  try {
+    const j = JSON.parse(json) as { choices?: { message?: { content?: unknown; reasoning_content?: unknown; reasoning?: unknown } }[] };
+    let changed = false;
+    for (const c of j.choices ?? []) {
+      const m = c.message;
+      if (m && (m.content == null || m.content === "")) {
+        const r = m.reasoning_content ?? m.reasoning;
+        if (typeof r === "string" && r) { m.content = r; changed = true; }
+      }
+    }
+    return changed ? JSON.stringify(j) : json;
+  } catch { return json; }
 }

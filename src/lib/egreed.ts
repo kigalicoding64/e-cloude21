@@ -1,5 +1,5 @@
 /** OAuth / OpenID Connect scope catalogue for EGREED Connect sign-in. */
-export const API_SCOPES = ["read", "download", "upload", "manage"] as const;
+export const API_SCOPES = ["read", "download", "upload", "manage", "ai"] as const;
 
 export const OAUTH_SCOPES = [
   "openid",
